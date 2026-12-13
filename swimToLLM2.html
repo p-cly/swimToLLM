@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Mindscape — Art Exhibition Extended Session -->
+<!-- This is a simple HTML file for the Mindscape art exhibition -->
+<title>Mindscape — Art Exhibition Extended Session</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-0: #ffffff;
+  --bg-1: #f5f5f5;
+  --accent: #333333;
+  --accent-soft: #666666;
+  --text: #222222;
+  --muted: #999999;
+  --line: rgba(0,0,0,0.1);
+  --panel: rgba(255,255,255,0.88);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg-0);
+  color: var(--text);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Microsoft JhengHei", "PingFang HK", "Noto Sans TC", sans-serif;
+  font-weight: 300;
+  font-size: 0.92rem;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.logo-lockup {
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 200;
+  display: flex; align-items: center; gap: 8px;
+  padding: 20px 24px;
+  padding-top: max(20px, env(safe-area-inset-top, 20px));
+  padding-left: max(24px, env(safe-area-inset-left, 24px));
+  background: transparent;
+  pointer-events: none;
+}
+.logo-lockup > * { pointer-events: auto; }
+.logo-icon { width: 36px; height: 36px; flex-shrink: 0; }
+.logo-icon circle, .logo-icon line { fill: none; stroke: var(--accent); stroke-width: 1; }
+.logo-wordmark {
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.header-hint {
+  position: fixed;
+  top: 24px; right: 24px;
+  z-index: 200;
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: max(0px, env(safe-area-inset-top, 0px));
+  transition: opacity 0.3s;
+}
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--accent-soft);
+  padding: 10px 18px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 0.2s, color 0.2s;
+}
+.btn:hover, .btn:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+.btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+#home-page {
+  width: 100%; height: 100%;
+  position: relative;
+  transition: opacity 0.3s ease;
+}
+#home-page.hidden { opacity: 0; pointer-events: none; }
+#mindmap-canvas { width: 100%; height: 100%; cursor: grab; }
+#mindmap-canvas:active { cursor: grabbing; }
+
+.link-line {
+  stroke: var(--line);
+  stroke-width: 0.5;
+  transition: stroke 0.2s, stroke-width 0.2s;
+}
+.link-line.highlighted {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-opacity: 0.4;
+}
+.node-group { cursor: pointer; }
+.node-circle {
+  fill: var(--bg-0);
+  stroke: var(--line);
+  stroke-width: 1;
+  transition: stroke 0.2s;
+}
+.node-group:hover .node-circle { stroke: var(--accent); stroke-width: 1.5; }
+.node-group:hover .node-label { fill: var(--accent); }
+.node-label {
+  fill: var(--accent-soft);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 300;
+  text-anchor: middle;
+  pointer-events: none;
+  transition: fill 0.2s;
+}
+
+#detail-page {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 50;
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  background: var(--bg-0);
+  overflow: hidden;
+}
+#detail-page.active { opacity: 1; pointer-events: auto; }
+
+.detail-left {
+  flex: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  position: relative;
+  padding: 80px 32px 32px;
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+  min-width: 0;
+}
+.detail-right {
+  flex: 1;
+  display: flex; flex-direction: column;
+  justify-content: flex-start;
+  padding: 80px 48px 48px;
+  overflow-y: auto;
+  max-width: 550px;
+  min-width: 0;
+}
+
+.btn-back { position: absolute; top: 20px; left: 24px; z-index: 10; }
+
+.concept-meta {
+  font-size: 0.68rem; font-weight: 400;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px; text-align: center;
+}
+.concept-main-word {
+  font-size: 1rem; font-weight: 400;
+  letter-spacing: 0.06em; color: var(--accent);
+  margin-bottom: 6px; text-align: center;
+}
+.concept-subtitle {
+  font-size: 0.78rem; font-weight: 300;
+  color: var(--muted); text-align: center;
+  max-width: 240px; line-height: 1.6; margin-bottom: 32px;
+}
+
+.network-area {
+  width: 100%; flex: 1;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  perspective: 800px;
+  min-height: 280px;
+}
+.cover-flow-container {
+  position: relative;
+  width: 100%; max-width: 380px; height: 300px;
+  display: flex; align-items: center; justify-content: center;
+}
+.network-slide {
+  position: absolute;
+  width: 320px; height: 280px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  background: var(--bg-0);
+}
+.network-slide.prev { transform: translateX(-120%) rotateY(25deg) scale(0.82); opacity: 0.3; pointer-events: none; }
+.network-slide.current { transform: translateX(0) rotateY(0deg) scale(1); opacity: 1; }
+.network-slide.next { transform: translateX(120%) rotateY(-25deg) scale(0.82); opacity: 0.3; pointer-events: none; }
+.network-slide.far-prev { transform: translateX(-200%) scale(0.7); opacity: 0; pointer-events: none; }
+.network-slide.far-next { transform: translateX(200%) scale(0.7); opacity: 0; pointer-events: none; }
+
+.group-label {
+  position: absolute;
+  bottom: 12px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.68rem; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted);
+  white-space: nowrap;
+}
+
+.carousel-nav { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.carousel-btn {
+  width: 44px; height: 44px; border-radius: 4px;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--accent-soft); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color 0.2s, color 0.2s;
+}
+.carousel-btn:hover { border-color: var(--accent); color: var(--accent); }
+.carousel-btn:disabled { opacity: 0.25; cursor: default; border-color: var(--line); color: var(--muted); }
+.carousel-btn svg { width: 14px; height: 14px; }
+.carousel-dots { display: flex; gap: 6px; }
+.carousel-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--line); transition: background 0.2s;
+  cursor: pointer; border: none; padding: 0;
+}
+.carousel-dot.active { background: var(--accent); }
+
+.mini-network { width: 100%; max-width: 320px; height: 220px; }
+.mini-link { stroke: var(--line); stroke-width: 0.5; }
+.mini-link-strong { stroke: var(--accent); stroke-width: 0.75; stroke-opacity: 0.3; }
+.mini-node-center { fill: var(--bg-0); stroke: var(--accent); stroke-width: 1.5; }
+.mini-node-outer { fill: var(--bg-0); stroke: var(--line); stroke-width: 1; cursor: pointer; transition: stroke 0.2s; }
+.mini-node-outer:hover { stroke: var(--accent); }
+.mini-node-label { font-family: "Segoe UI", sans-serif; font-weight: 300; font-size: 10px; fill: var(--accent-soft); text-anchor: middle; }
+.mini-node-center-label { font-family: "Segoe UI", sans-serif; font-weight: 400; font-size: 9px; fill: var(--accent); text-anchor: middle; letter-spacing: 0.06em; text-transform: uppercase; }
+.mini-node-sublabel { font-family: "Segoe UI", sans-serif; font-size: 9px; font-weight: 300; fill: var(--muted); text-anchor: middle; }
+
+.group-desc { text-align: center; max-width: 260px; margin-top: 8px; }
+.group-desc-name { font-size: 0.78rem; font-weight: 400; letter-spacing: 0.06em; color: var(--accent); margin-bottom: 2px; }
+.group-desc-text { font-size: 0.78rem; font-weight: 300; color: var(--muted); line-height: 1.5; }
+
+.detail-section { margin-bottom: 32px; }
+.detail-section-label {
+  font-size: 0.68rem; font-weight: 400;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 10px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--line);
+}
+.detail-section h2 {
+  font-size: 1rem; font-weight: 400;
+  letter-spacing: 0.06em; line-height: 1.4;
+  margin-bottom: 16px; color: var(--accent);
+}
+.detail-section p {
+  font-size: 0.92rem; font-weight: 300;
+  line-height: 1.9; letter-spacing: 0.02em;
+  color: var(--text); margin-bottom: 12px;
+}
+.detail-quote {
+  border-left: 1px solid var(--line);
+  padding-left: 16px; margin: 20px 0;
+  font-style: italic; color: var(--accent-soft);
+  font-size: 0.92rem; line-height: 1.9; font-weight: 300;
+}
+.image-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); margin-top: 8px; }
+.image-cell { background: var(--bg-1); aspect-ratio: 3/4; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+.image-cell-label { position: absolute; bottom: 8px; left: 10px; font-size: 0.68rem; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.gallery-visual { width: 100%; height: 100%; position: relative; overflow: hidden; }
+.gv-1 { background: linear-gradient(160deg, #f0f0f0 0%, #e8e8e8 40%, #f5f5f5 100%); }
+.gv-1::before { content: ''; position: absolute; width: 60%; height: 60%; top: 20%; left: 20%; border: 1px solid rgba(0,0,0,0.06); border-radius: 50%; }
+.gv-1::after { content: ''; position: absolute; width: 30%; height: 30%; top: 35%; left: 35%; background: rgba(0,0,0,0.03); border-radius: 50%; }
+.gv-2 { background: linear-gradient(180deg, #f5f5f5 0%, #ececec 100%); }
+.gv-2::before { content: ''; position: absolute; width: 80%; height: 1px; background: rgba(0,0,0,0.08); top: 45%; left: 10%; }
+.gv-2::after { content: ''; position: absolute; width: 40%; height: 40%; bottom: 15%; right: 15%; border: 1px solid rgba(0,0,0,0.04); }
+.gv-3 { background: linear-gradient(135deg, #f2f2f2 0%, #eaeaea 50%, #f7f7f7 100%); }
+.gv-3::before { content: ''; position: absolute; width: 50%; height: 50%; top: 25%; left: 25%; border: 1px solid rgba(0,0,0,0.05); transform: rotate(45deg); }
+.gv-3::after { content: ''; position: absolute; width: 25%; height: 25%; top: 37.5%; left: 37.5%; border: 1px solid rgba(0,0,0,0.04); transform: rotate(45deg); }
+.gv-4 { background: linear-gradient(200deg, #f5f5f5 0%, #e5e5e5 100%); }
+.gv-4::before { content: ''; position: absolute; width: 70%; height: 70%; top: 15%; left: 15%; background: radial-gradient(circle, rgba(0,0,0,0.02) 0%, transparent 70%); border-radius: 50%; }
+.gv-4::after { content: ''; position: absolute; width: 1px; height: 60%; top: 20%; left: 50%; background: rgba(0,0,0,0.06); }
+.keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.keyword-tag {
+  padding: 5px 12px; border-radius: 3px;
+  border: 1px solid var(--line);
+  font-size: 0.78rem; font-weight: 300;
+  color: var(--accent-soft); letter-spacing: 0.02em;
+  transition: border-color 0.2s, color 0.2s; cursor: default;
+}
+.keyword-tag:hover { border-color: var(--accent); color: var(--accent); }
+.disclaimer {
+  margin-top: 24px; padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.68rem; font-weight: 300;
+  color: var(--muted); letter-spacing: 0.02em; line-height: 1.7;
+}
+.detail-right::-webkit-scrollbar { width: 3px; }
+.detail-right::-webkit-scrollbar-track { background: transparent; }
+.detail-right::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
+
+.loading-screen {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--bg-0);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 1000; transition: opacity 0.3s ease;
+}
+.loading-screen.fade-out { opacity: 0; pointer-events: none; }
+.loading-text {
+  font-size: 0.68rem; font-weight: 400;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  #detail-page { flex-direction: column; overflow-y: auto; }
+  .detail-left { border-right: none; border-bottom: 1px solid var(--line); padding: 72px 20px 20px; min-height: auto; flex: none; }
+  .detail-right { padding: 24px 20px 48px; max-width: 100%; flex: none; }
+  .image-pair { grid-template-columns: 1fr; }
+  .network-area { min-height: 240px; }
+  .cover-flow-container { max-width: 280px; height: 240px; }
+  .network-slide { width: 260px; height: 230px; }
+  .network-slide.prev { transform: translateX(-100%) rotateY(20deg) scale(0.8); }
+  .network-slide.next { transform: translateX(100%) rotateY(-20deg) scale(0.8); }
+  .mini-network { max-width: 240px; height: 180px; }
+  .concept-main-word { font-size: 0.92rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="loading-screen" id="loading">
+  <div class="loading-text">Entering Mindscape</div>
+</div>
+
+<div class="logo-lockup">
+  <svg class="logo-icon" viewBox="0 0 36 36">
+    <circle cx="18" cy="14" r="8"/>
+    <line x1="18" y1="22" x2="18" y2="32"/>
+    <circle cx="18" cy="14" r="2.5"/>
+  </svg>
+  <div class="logo-wordmark">Mindscape</div>
+</div>
+
+<div class="header-hint" id="nav-hint">Click a concept to explore</div>
+
+<div id="home-page">
+  <svg id="mindmap-canvas"></svg>
+</div>
+
+<div id="detail-page">
+  <div class="detail-left">
+    <button class="btn btn-back" id="btn-back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      Back
+    </button>
+    <div class="concept-meta">Central Concept</div>
+    <div class="concept-main-word" id="concept-word"></div>
+    <div class="concept-subtitle" id="concept-subtitle"></div>
+    <div class="network-area" id="network-area">
+      <div class="cover-flow-container" id="cover-flow"></div>
+    </div>
+    <div class="group-label" id="group-label"></div>
+    <div class="carousel-nav" id="carousel-nav">
+      <button class="carousel-btn" id="carousel-prev">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="carousel-dots" id="carousel-dots"></div>
+      <button class="carousel-btn" id="carousel-next">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="detail-right" id="detail-right"></div>
+</div>
+
+<script>
+// ===== DATA =====
+const nodes = [
+  { id: 'abstraction', label: 'Abstraction', category: 'process', subtitle: 'Reducing complexity to its purest expression' },
+  { id: 'memory', label: 'Memory', category: 'concept', subtitle: 'How the past shapes present perception' },
+  { id: 'identity', label: 'Identity', category: 'concept', subtitle: 'Who we are through what we remember' },
+  { id: 'nature', label: 'Nature', category: 'theme', subtitle: 'Finding ourselves in the non-human' },
+  { id: 'silence', label: 'Silence', category: 'concept', subtitle: 'What speaks when everything is still' },
+  { id: 'chaos', label: 'Chaos', category: 'process', subtitle: 'The beauty of uncontrolled systems' },
+  { id: 'dream', label: 'Dream', category: 'concept', subtitle: 'Where logic dissolves into symbol' },
+  { id: 'time', label: 'Time', category: 'concept', subtitle: 'Capturing the uncapturable flow' },
+  { id: 'emotion', label: 'Emotion', category: 'process', subtitle: 'The bridge between artist and viewer' },
+  { id: 'light', label: 'Light', category: 'element', subtitle: 'Illumination as understanding' },
+  { id: 'form', label: 'Form', category: 'element', subtitle: 'Shape as language' },
+  { id: 'movement', label: 'Movement', category: 'element', subtitle: 'The suggestion of motion frozen in time' },
+  { id: 'fragment', label: 'Fragment', category: 'process', subtitle: 'Pieces that suggest the complete' },
+  { id: 'echo', label: 'Echo', category: 'concept', subtitle: 'How meaning reverberates and changes' },
+  { id: 'boundary', label: 'Boundary', category: 'concept', subtitle: 'The edge where meaning is made' },
+  { id: 'void', label: 'Void', category: 'concept', subtitle: 'The space that gives form meaning' },
+  { id: 'rhythm', label: 'Rhythm', category: 'element', subtitle: 'Repetition creating expectation and surprise' },
+  { id: 'symbol', label: 'Symbol', category: 'process', subtitle: 'The language of the unconscious' },
+  { id: 'growth', label: 'Growth', category: 'theme', subtitle: 'Art as a living, evolving process' },
+  { id: 'decay', label: 'Decay', category: 'theme', subtitle: 'What dissolution reveals' },
+  { id: 'order', label: 'Order', category: 'process', subtitle: 'Structure as a form of freedom' },
+  { id: 'illusion', label: 'Illusion', category: 'concept', subtitle: 'The gap between seeing and knowing' },
+  { id: 'space', label: 'Space', category: 'element', subtitle: 'The canvas of possibility' },
+  { id: 'color', label: 'Color', category: 'element', subtitle: 'Emotion made visible' },
+  { id: 'voice', label: 'Voice', category: 'concept', subtitle: 'What only you can say' }
+];
+
+// Assign each node a movement personality
+const motionTypes = ['straight', 'wavy', 'chaotic'];
+nodes.forEach((n, i) => {
+  // Distribute roughly evenly across the three types
+  n.motionType = motionTypes[i % 3];
+  // Random initial drift angle
+  n.driftAngle = Math.random() * Math.PI * 2;
+  // Slow base speed (px per tick)
+  n.driftSpeed = 0.08 + Math.random() * 0.08;
+  // Choose a new heading every 3-7 seconds, independently per node
+  n.targetAngle = n.driftAngle;
+  n.nextDirectionChangeAt = 180 + Math.random() * 240;
+  // Phase offset for wavy motion
+  n.wavePhase = Math.random() * Math.PI * 2;
+  n.waveFreq = 0.008 + Math.random() * 0.012;
+  n.waveAmp = 0.04 + Math.random() * 0.06;
+  // Chaotic: noise state
+  n.noiseT = Math.random() * 1000;
+  // Slow rotation rate for straight-line wanderers
+  n.turnRate = (Math.random() - 0.5) * 0.004;
+});
+
+const edges = [
+  { source: 'abstraction', target: 'emotion', strength: 0.9 },
+  { source: 'abstraction', target: 'form', strength: 0.8 },
+  { source: 'abstraction', target: 'color', strength: 0.7 },
+  { source: 'abstraction', target: 'symbol', strength: 0.8 },
+  { source: 'abstraction', target: 'void', strength: 0.6 },
+  { source: 'memory', target: 'time', strength: 0.9 },
+  { source: 'memory', target: 'fragment', strength: 0.8 },
+  { source: 'memory', target: 'echo', strength: 0.85 },
+  { source: 'memory', target: 'identity', strength: 0.9 },
+  { source: 'memory', target: 'dream', strength: 0.7 },
+  { source: 'memory', target: 'decay', strength: 0.6 },
+  { source: 'identity', target: 'boundary', strength: 0.8 },
+  { source: 'identity', target: 'voice', strength: 0.85 },
+  { source: 'nature', target: 'growth', strength: 0.9 },
+  { source: 'nature', target: 'decay', strength: 0.85 },
+  { source: 'nature', target: 'rhythm', strength: 0.7 },
+  { source: 'nature', target: 'light', strength: 0.8 },
+  { source: 'nature', target: 'color', strength: 0.6 },
+  { source: 'silence', target: 'space', strength: 0.9 },
+  { source: 'silence', target: 'void', strength: 0.85 },
+  { source: 'silence', target: 'rhythm', strength: 0.5 },
+  { source: 'chaos', target: 'order', strength: 0.9 },
+  { source: 'chaos', target: 'movement', strength: 0.7 },
+  { source: 'chaos', target: 'fragment', strength: 0.6 },
+  { source: 'chaos', target: 'emotion', strength: 0.7 },
+  { source: 'dream', target: 'symbol', strength: 0.9 },
+  { source: 'dream', target: 'illusion', strength: 0.85 },
+  { source: 'dream', target: 'void', strength: 0.6 },
+  { source: 'time', target: 'decay', strength: 0.9 },
+  { source: 'time', target: 'rhythm', strength: 0.8 },
+  { source: 'time', target: 'echo', strength: 0.85 },
+  { source: 'time', target: 'movement', strength: 0.7 },
+  { source: 'emotion', target: 'color', strength: 0.9 },
+  { source: 'emotion', target: 'movement', strength: 0.7 },
+  { source: 'emotion', target: 'voice', strength: 0.8 },
+  { source: 'light', target: 'space', strength: 0.7 },
+  { source: 'light', target: 'color', strength: 0.8 },
+  { source: 'light', target: 'illusion', strength: 0.7 },
+  { source: 'form', target: 'space', strength: 0.8 },
+  { source: 'form', target: 'boundary', strength: 0.7 },
+  { source: 'form', target: 'void', strength: 0.7 },
+  { source: 'fragment', target: 'void', strength: 0.7 },
+  { source: 'fragment', target: 'echo', strength: 0.6 },
+  { source: 'growth', target: 'decay', strength: 0.8 },
+  { source: 'growth', target: 'rhythm', strength: 0.7 },
+  { source: 'symbol', target: 'illusion', strength: 0.7 },
+  { source: 'symbol', target: 'echo', strength: 0.6 },
+  { source: 'order', target: 'rhythm', strength: 0.8 },
+  { source: 'order', target: 'form', strength: 0.7 },
+  { source: 'space', target: 'void', strength: 0.8 },
+  { source: 'boundary', target: 'space', strength: 0.7 },
+  { source: 'voice', target: 'echo', strength: 0.7 },
+  { source: 'voice', target: 'silence', strength: 0.6 },
+  { source: 'movement', target: 'rhythm', strength: 0.8 },
+  { source: 'decay', target: 'fragment', strength: 0.7 }
+];
+
+const nodeIds = new Set(nodes.map(n => n.id));
+const validEdges = edges.filter(e => nodeIds.has(e.source) && nodeIds.has(e.target));
+
+const detailContent = {
+  abstraction: {
+    title: 'Abstraction',
+    description: 'Abstraction is the act of pulling away from literal representation — distilling the world into its essential qualities. In this exhibition, abstraction serves not as an escape from reality, but as a deeper engagement with it. By removing the familiar, we are forced to confront the raw materials of perception: color, form, rhythm, and space.',
+    quote: '"To abstract is not to remove, but to reveal what was always there beneath the surface of the visible."',
+    keywords: ['Reduction', 'Essence', 'Distillation', 'Non-objective', 'Pure Form'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Emotional Pathway', nodes: ['emotion', 'color', 'voice'], desc: 'How abstraction channels raw feeling' },
+      { name: 'Formal Pathway', nodes: ['form', 'void', 'space'], desc: 'The structural language of reduction' },
+      { name: 'Symbolic Pathway', nodes: ['symbol', 'dream', 'illusion'], desc: 'Where abstraction meets the unconscious' }
+    ]
+  },
+  memory: {
+    title: 'Memory',
+    description: 'Memory is not a recording but a reconstruction — each act of remembering transforms what is remembered. The artworks in this section explore how personal and collective memories shape our understanding of the present. Fragments of the past surface unexpectedly, creating dialogues between what was and what is.',
+    quote: '"We do not remember events. We remember the last time we remembered them."',
+    keywords: ['Recollection', 'Trace', 'Palimpsest', 'Nostalgia', 'Archive'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Temporal Network', nodes: ['time', 'echo', 'decay'], desc: 'Memory as a relationship with time' },
+      { name: 'Fragmentary Network', nodes: ['fragment', 'void', 'silence'], desc: 'The incomplete nature of recall' },
+      { name: 'Identity Network', nodes: ['identity', 'dream', 'emotion'], desc: 'How memory constructs the self' }
+    ]
+  },
+  identity: {
+    title: 'Identity',
+    description: 'Identity is not a fixed point but a continuous negotiation — between self and other, interior and exterior, past and future. These works examine the porous boundaries of the self, questioning where "I" begins and ends. Through mirrors, masks, and voices, identity reveals itself as performance.',
+    quote: '"The self is not a noun but a verb — always becoming, never arrived."',
+    keywords: ['Self', 'Other', 'Performance', 'Mask', 'Authenticity'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Boundary Network', nodes: ['boundary', 'space', 'void'], desc: 'Where the self meets the world' },
+      { name: 'Expression Network', nodes: ['voice', 'echo', 'emotion'], desc: 'How identity speaks and is heard' },
+      { name: 'Memory Network', nodes: ['memory', 'time', 'fragment'], desc: 'The constructed nature of selfhood' }
+    ]
+  },
+  nature: {
+    title: 'Nature',
+    description: 'Nature in this exhibition is neither backdrop nor subject — it is collaborator. The artists engage with natural processes of growth, decay, rhythm, and light not to represent them, but to participate in them. Art becomes a way of listening to the non-human world.',
+    quote: '"We do not stand apart from nature to observe it. We are nature observing itself."',
+    keywords: ['Organic', 'Cycle', 'Ecosystem', 'Elemental', 'Seasonal'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Life Cycle Network', nodes: ['growth', 'decay', 'time'], desc: 'The rhythm of becoming and unbecoming' },
+      { name: 'Sensory Network', nodes: ['light', 'color', 'rhythm'], desc: 'Nature as felt experience' },
+      { name: 'Form Network', nodes: ['form', 'movement', 'chaos'], desc: 'Natural patterns and structures' }
+    ]
+  },
+  silence: {
+    title: 'Silence',
+    description: 'Silence is not the absence of sound but the presence of attention. In these works, silence operates as a creative force — a clearing in which something can emerge. The pause between notes, the gap between words, the space around form: these are where meaning lives.',
+    quote: '"Silence is not empty. It is full of answers to questions we have not yet learned to ask."',
+    keywords: ['Stillness', 'Pause', 'Attentiveness', 'Emptiness', 'Presence'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Spatial Network', nodes: ['space', 'void', 'boundary'], desc: 'Silence as architectural experience' },
+      { name: 'Temporal Network', nodes: ['time', 'rhythm', 'echo'], desc: 'The duration of quiet' },
+      { name: 'Perceptual Network', nodes: ['light', 'form', 'dream'], desc: 'What silence allows us to see' }
+    ]
+  },
+  chaos: {
+    title: 'Chaos',
+    description: 'Chaos is not the enemy of order — it is its partner, its precursor, its shadow. These works embrace uncertainty, accident, and entropy as creative principles. Within apparent disorder, hidden patterns emerge. The artist surrenders control to discover what the material wants to become.',
+    quote: '"Chaos is not a pit. Chaos is a ladder — and also a spiral, and also a wave."',
+    keywords: ['Entropy', 'Emergence', 'Uncertainty', 'Complexity', 'Spontaneity'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Order Network', nodes: ['order', 'rhythm', 'form'], desc: 'Pattern emerging from noise' },
+      { name: 'Energy Network', nodes: ['movement', 'emotion', 'light'], desc: 'The dynamics of disorder' },
+      { name: 'Fragment Network', nodes: ['fragment', 'void', 'decay'], desc: 'Breaking apart as creation' }
+    ]
+  },
+  dream: {
+    title: 'Dream',
+    description: 'The dream state offers a different kind of knowing — one that operates through symbol, metaphor, and emotional logic rather than rational analysis. These works inhabit the territory between sleeping and waking, where the impossible feels inevitable and every object carries hidden meaning.',
+    quote: '"In dreams, we are all surrealists — making connections that waking life forbids."',
+    keywords: ['Subconscious', 'Surreal', 'Vision', 'Metaphor', 'Threshold'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Symbol Network', nodes: ['symbol', 'illusion', 'memory'], desc: 'The language of dreams' },
+      { name: 'Void Network', nodes: ['void', 'silence', 'space'], desc: 'The landscape of the unconscious' },
+      { name: 'Emotion Network', nodes: ['emotion', 'identity', 'echo'], desc: 'Feeling as dream logic' }
+    ]
+  },
+  time: {
+    title: 'Time',
+    description: 'Time is the medium through which all art exists, even when it tries to transcend it. These works make time visible — its passage, its weight, its cyclical returns. Duration becomes material. Memory and anticipation fold into the present moment.',
+    quote: '"Time is not a line but a texture — layered, folded, sometimes tearing."',
+    keywords: ['Duration', 'Moment', 'Cycle', 'Passage', 'Simultaneity'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Memory Network', nodes: ['memory', 'echo', 'decay'], desc: 'Time as accumulation and loss' },
+      { name: 'Rhythm Network', nodes: ['rhythm', 'movement', 'growth'], desc: 'Time as pattern and pulse' },
+      { name: 'Perception Network', nodes: ['illusion', 'dream', 'silence'], desc: 'Time as experienced' }
+    ]
+  },
+  emotion: {
+    title: 'Emotion',
+    description: 'Emotion is the raw material of art — not something to be illustrated but something to be transmitted. These works do not represent feelings; they create conditions for feeling. The viewer completes the circuit, bringing their own emotional history to encounter the work.',
+    quote: '"Art does not solve problems. It makes us aware of the existence of all our problems."',
+    keywords: ['Feeling', 'Affect', 'Resonance', 'Empathy', 'Intensity'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Expression Network', nodes: ['color', 'voice', 'movement'], desc: 'How emotion becomes visible' },
+      { name: 'Abstraction Network', nodes: ['abstraction', 'form', 'chaos'], desc: 'Emotion distilled to essence' },
+      { name: 'Connection Network', nodes: ['identity', 'memory', 'echo'], desc: 'Emotion as bridge between selves' }
+    ]
+  },
+  light: {
+    title: 'Light',
+    description: 'Light is both the physical condition of seeing and a metaphor for understanding. In these works, light is treated as material — shaped, colored, interrupted. Shadows are not the absence of light but its conversation with form. Illumination becomes a question: what do we choose to see?',
+    quote: '"Light does not reveal the world. It creates the world we are able to see."',
+    keywords: ['Illumination', 'Shadow', 'Spectrum', 'Radiance', 'Refraction'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Visual Network', nodes: ['color', 'space', 'form'], desc: 'Light as the maker of visible form' },
+      { name: 'Metaphor Network', nodes: ['illusion', 'dream', 'silence'], desc: 'Light as understanding' },
+      { name: 'Nature Network', nodes: ['nature', 'growth', 'rhythm'], desc: 'Light in the living world' }
+    ]
+  },
+  form: {
+    title: 'Form',
+    description: 'Form is the body of meaning — the specific arrangement of materials that makes an artwork present in the world. These works investigate how form generates content: how a curve suggests emotion, how a gap creates tension, how mass implies weight and gravity.',
+    quote: '"Form is not the container of content. Form is content, made tangible."',
+    keywords: ['Shape', 'Structure', 'Materiality', 'Volume', 'Surface'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Spatial Network', nodes: ['space', 'void', 'boundary'], desc: 'Form in relation to its surroundings' },
+      { name: 'Process Network', nodes: ['abstraction', 'chaos', 'order'], desc: 'How form emerges from process' },
+      { name: 'Perception Network', nodes: ['light', 'color', 'movement'], desc: 'How form is received' }
+    ]
+  },
+  movement: {
+    title: 'Movement',
+    description: 'Movement is energy made visible — the trace of force through time and space. Even in still works, movement is suggested: through line, through rhythm, through the eye\'s journey across a surface. These works capture the tension between action and rest.',
+    quote: '"Every line is a record of movement. Every form is a movement that chose to stop."',
+    keywords: ['Gesture', 'Flow', 'Kinetic', 'Trajectory', 'Pulse'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Rhythm Network', nodes: ['rhythm', 'time', 'nature'], desc: 'Movement as pattern' },
+      { name: 'Energy Network', nodes: ['chaos', 'emotion', 'light'], desc: 'Movement as force' },
+      { name: 'Form Network', nodes: ['form', 'space', 'fragment'], desc: 'Movement frozen in material' }
+    ]
+  },
+  fragment: {
+    title: 'Fragment',
+    description: 'The fragment does not mourn wholeness — it proposes that wholeness was always an illusion. These works embrace incompleteness as a form of honesty. What is broken open reveals its interior. What is partial invites the viewer to complete it with their imagination.',
+    quote: '"The fragment is not what remains after breaking. It is what was always there, finally visible."',
+    keywords: ['Incomplete', 'Ruins', 'Trace', 'Partial', 'Open'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Memory Network', nodes: ['memory', 'echo', 'time'], desc: 'Fragments of the past' },
+      { name: 'Void Network', nodes: ['void', 'silence', 'space'], desc: 'What the fragment reveals by absence' },
+      { name: 'Decay Network', nodes: ['decay', 'chaos', 'nature'], desc: 'Fragmentation as natural process' }
+    ]
+  },
+  echo: {
+    title: 'Echo',
+    description: 'An echo is never a repetition — it is a transformation. Each return changes what is returned. These works explore how meaning reverberates through time, culture, and individual experience. Nothing is original; everything is an echo of something else, transformed in the telling.',
+    quote: '"We are all echoes of conversations we never heard, repeating patterns we never chose."',
+    keywords: ['Reverberation', 'Return', 'Resonance', 'Repetition', 'Transformation'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Time Network', nodes: ['time', 'memory', 'rhythm'], desc: 'Echo as temporal phenomenon' },
+      { name: 'Voice Network', nodes: ['voice', 'silence', 'identity'], desc: 'Echo as communication' },
+      { name: 'Symbol Network', nodes: ['symbol', 'dream', 'fragment'], desc: 'Echo as meaning-making' }
+    ]
+  },
+  boundary: {
+    title: 'Boundary',
+    description: 'Boundaries are where the most interesting things happen — the edges where self meets other, where inside meets outside, where meaning is negotiated. These works investigate the permeability of borders: how they define, protect, exclude, and invite.',
+    quote: '"The boundary is not a wall. It is a membrane — filtering, exchanging, transforming."',
+    keywords: ['Edge', 'Threshold', 'Limit', 'Border', 'Membrane'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Identity Network', nodes: ['identity', 'voice', 'emotion'], desc: 'Boundaries of the self' },
+      { name: 'Space Network', nodes: ['space', 'form', 'void'], desc: 'Boundaries in physical space' },
+      { name: 'Concept Network', nodes: ['silence', 'chaos', 'order'], desc: 'Boundaries of meaning' }
+    ]
+  },
+  void: {
+    title: 'Void',
+    description: 'The void is not nothing — it is the everything that has not yet taken form. These works engage with emptiness as a creative force: the blank page, the silent pause, the empty space that gives form its meaning. The void is where possibility lives.',
+    quote: '"The void is not the opposite of fullness. It is fullness\'s resting state."',
+    keywords: ['Emptiness', 'Potential', 'Absence', 'Zero', 'Infinite'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Silence Network', nodes: ['silence', 'space', 'form'], desc: 'The void as quiet' },
+      { name: 'Form Network', nodes: ['form', 'boundary', 'fragment'], desc: 'The void as frame' },
+      { name: 'Dream Network', nodes: ['dream', 'illusion', 'memory'], desc: 'The void as unconscious' }
+    ]
+  },
+  rhythm: {
+    title: 'Rhythm',
+    description: 'Rhythm is time made felt — the pulse that organizes experience into pattern. These works explore how rhythm creates expectation and surprise, tension and release. From the regular heartbeat to the syncopated break, rhythm is how we feel time in the body.',
+    quote: '"Rhythm is not repetition. It is repetition with a difference — and that difference is everything."',
+    keywords: ['Pulse', 'Pattern', 'Beat', 'Cadence', 'Syncopation'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Nature Network', nodes: ['nature', 'growth', 'time'], desc: 'Rhythm in the living world' },
+      { name: 'Order Network', nodes: ['order', 'movement', 'form'], desc: 'Rhythm as structure' },
+      { name: 'Echo Network', nodes: ['echo', 'memory', 'silence'], desc: 'Rhythm as return' }
+    ]
+  },
+  symbol: {
+    title: 'Symbol',
+    description: 'A symbol is an object that carries more meaning than it contains — a vessel overflowing with significance. These works investigate how ordinary things become extraordinary through context, repetition, and attention. The symbol is where the visible touches the invisible.',
+    quote: '"A symbol does not point to meaning. It is where meaning concentrates."',
+    keywords: ['Sign', 'Metaphor', 'Archetype', 'Token', 'Allegory'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Dream Network', nodes: ['dream', 'illusion', 'void'], desc: 'Symbols of the unconscious' },
+      { name: 'Abstraction Network', nodes: ['abstraction', 'form', 'color'], desc: 'Symbols distilled to form' },
+      { name: 'Echo Network', nodes: ['echo', 'memory', 'time'], desc: 'Symbols across time' }
+    ]
+  },
+  growth: {
+    title: 'Growth',
+    description: 'Growth is the slow patience of becoming — the invisible accumulation that suddenly becomes visible. These works honor the process over the product, the journey over the destination. They remind us that everything alive is always in the middle of becoming something else.',
+    quote: '"Growth is not a line going up. It is is a spiral — returning to the same questions at deeper levels."',
+    keywords: ['Becoming', 'Evolution', 'Unfolding', 'Emergence', 'Development'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Nature Network', nodes: ['nature', 'decay', 'rhythm'], desc: 'Growth in the natural world' },
+      { name: 'Time Network', nodes: ['time', 'memory', 'echo'], desc: 'Growth through time' },
+      { name: 'Process Network', nodes: ['chaos', 'order', 'form'], desc: 'Growth as creative process' }
+    ]
+  },
+  decay: {
+    title: 'Decay',
+    description: 'Decay is not the opposite of beauty — it is beauty\'s most honest expression. These works embrace impermanence, erosion, and dissolution as creative forces. What falls apart reveals its structure. What ages gains patina, depth, and story.',
+    quote: '"Decay is not destruction. It is transformation wearing the mask of loss."',
+    keywords: ['Entropy', 'Erosion', 'Patina', 'Impermanence', 'Ruins'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Time Network', nodes: ['time', 'memory', 'fragment'], desc: 'Decay as time\'s signature' },
+      { name: 'Nature Network', nodes: ['nature', 'growth', 'chaos'], desc: 'Decay as natural process' },
+      { name: 'Form Network', nodes: ['form', 'void', 'silence'], desc: 'What decay reveals' }
+    ]
+  },
+  order: {
+    title: 'Order',
+    description: 'Order is not rigidity — it is the pattern that makes complexity navigable. These works explore how structure enables freedom, how constraint breeds creativity, and how the simplest rules can generate infinite variety. Order is the skeleton that lets the body dance.',
+    quote: '"Order is not the absence of chaos. It is chaos that has learned to sing."',
+    keywords: ['Structure', 'System', 'Pattern', 'Grid', 'Harmony'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Chaos Network', nodes: ['chaos', 'movement', 'fragment'], desc: 'Order emerging from disorder' },
+      { name: 'Form Network', nodes: ['form', 'rhythm', 'space'], desc: 'Order as structure' },
+      { name: 'Nature Network', nodes: ['nature', 'growth', 'light'], desc: 'Order in the natural world' }
+    ]
+  },
+  illusion: {
+    title: 'Illusion',
+    description: 'Illusion is not deception — it is revelation through indirection. These works play with perception, showing how what we see is always a construction. The gap between appearance and reality is not a failure but the very space where art lives.',
+    quote: '"The most honest art acknowledges that it is lying — and in that acknowledgment, tells the truth."',
+    keywords: ['Appearance', 'Perception', 'Mirage', 'Spectacle', 'Construction'],
+    gvClass: 'gv-2',
+    groups: [
+      { name: 'Dream Network', nodes: ['dream', 'symbol', 'void'], desc: 'Illusion as unconscious truth' },
+      { name: 'Light Network', nodes: ['light', 'color', 'space'], desc: 'Illusion as visual phenomenon' },
+      { name: 'Identity Network', nodes: ['identity', 'boundary', 'echo'], desc: 'Illusion as self-construction' }
+    ]
+  },
+  space: {
+    title: 'Space',
+    description: 'Space is the condition of possibility — the "where" that allows everything else to exist. These works treat space not as container but as material: something to be shaped, filled, emptied, and felt. The distance between things is as important as the things themselves.',
+    quote: '"Space is not empty. It is waiting."',
+    keywords: ['Volume', 'Distance', 'Interval', 'Place', 'Field'],
+    gvClass: 'gv-3',
+    groups: [
+      { name: 'Void Network', nodes: ['void', 'silence', 'boundary'], desc: 'Space as emptiness' },
+      { name: 'Form Network', nodes: ['form', 'light', 'movement'], desc: 'Space as shaped by form' },
+      { name: 'Perception Network', nodes: ['illusion', 'dream', 'time'], desc: 'Space as experienced' }
+    ]
+  },
+  color: {
+    title: 'Color',
+    description: 'Color is emotion made visible — wavelength translated into feeling. These works investigate color not as decoration but as primary content. Each hue carries its own weight, temperature, and voice. Color relationships create harmonies and tensions that bypass language entirely.',
+    quote: '"Color is the place where our brain and the universe touch."',
+    keywords: ['Hue', 'Saturation', 'Temperature', 'Harmony', 'Contrast'],
+    gvClass: 'gv-4',
+    groups: [
+      { name: 'Emotion Network', nodes: ['emotion', 'light', 'voice'], desc: 'Color as feeling' },
+      { name: 'Nature Network', nodes: ['nature', 'growth', 'decay'], desc: 'Color in the living world' },
+      { name: 'Form Network', nodes: ['form', 'space', 'abstraction'], desc: 'Color as structure' }
+    ]
+  },
+  voice: {
+    title: 'Voice',
+    description: 'Voice is the unique signature of inner truth made audible — not just sound, but the particular way a being expresses its existence. These works explore how voice emerges from silence, how it carries identity, and how it echoes beyond its source.',
+    quote: '"Finding your voice is not discovering something new. It is removing everything that isn\'t you."',
+    keywords: ['Expression', 'Tone', 'Utterance', 'Presence', 'Authenticity'],
+    gvClass: 'gv-1',
+    groups: [
+      { name: 'Identity Network', nodes: ['identity', 'emotion', 'boundary'], desc: 'Voice as self-expression' },
+      { name: 'Echo Network', nodes: ['echo', 'silence', 'memory'], desc: 'Voice as communication' },
+      { name: 'Form Network', nodes: ['form', 'movement', 'rhythm'], desc: 'Voice as material presence' }
+    ]
+  }
+};
+
+// ===== GLOBALS =====
+let simulation;
+let currentSlide = 0;
+let totalSlides = 0;
+let selectedNode = null;
+let worldWidth = window.innerWidth;
+let worldHeight = window.innerHeight;
+let tickCount = 0;
+let userDragging = null; // node currently being dragged by user
+
+// ===== MIND MAP =====
+function initMindMap() {
+  const svg = d3.select('#mindmap-canvas');
+  worldWidth = window.innerWidth;
+  worldHeight = window.innerHeight;
+  svg.attr('width', worldWidth).attr('height', worldHeight);
+
+  const g = svg.append('g').attr('class', 'map-container');
+
+  const zoom = d3.zoom()
+    .scaleExtent([0.3, 3])
+    .on('zoom', (event) => { g.attr('transform', event.transform); });
+  svg.call(zoom);
+
+  const linkGroup = g.append('g').attr('class', 'links');
+  const link = linkGroup.selectAll('line')
+    .data(validEdges)
+    .enter().append('line')
+    .attr('class', 'link-line')
+    .attr('stroke-opacity', d => 0.3 + d.strength * 0.5);
+
+  const nodeGroup = g.append('g').attr('class', 'nodes');
+  const node = nodeGroup.selectAll('g')
+    .data(nodes)
+    .enter().append('g')
+    .attr('class', 'node-group')
+    .call(d3.drag()
+      .on('start', (event, d) => {
+        userDragging = d;
+        if (!event.active) simulation.alphaTarget(0.1).restart();
+        d.fx = d.x; d.fy = d.y;
+      })
+      .on('drag', (event, d) => {
+        d.fx = event.x; d.fy = event.y;
+      })
+      .on('end', (event, d) => {
+        userDragging = null;
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null; d.fy = null;
+      })
+    )
+    .on('click', (event, d) => {
+      event.stopPropagation();
+      openDetail(d);
+    })
+    .on('mouseenter', (event, d) => {
+      const connected = new Set();
+      validEdges.forEach(e => {
+        const sid = typeof e.source === 'object' ? e.source.id : e.source;
+        const tid = typeof e.target === 'object' ? e.target.id : e.target;
+        if (sid === d.id) connected.add(tid);
+        if (tid === d.id) connected.add(sid);
+      });
+      link.attr('class', l => {
+        const sid = typeof l.source === 'object' ? l.source.id : l.source;
+        const tid = typeof l.target === 'object' ? l.target.id : l.target;
+        return (sid === d.id || tid === d.id) ? 'link-line highlighted' : 'link-line';
+      });
+      node.select('.node-circle').attr('opacity', n => n.id === d.id || connected.has(n.id) ? 1 : 0.15);
+      node.select('.node-label').attr('opacity', n => n.id === d.id || connected.has(n.id) ? 1 : 0.1);
+    })
+    .on('mouseleave', () => {
+      link.attr('class', 'link-line');
+      node.select('.node-circle').attr('opacity', 1);
+      node.select('.node-label').attr('opacity', 1);
+    });
+
+  function getRadius(d) {
+    const connections = validEdges.filter(e => {
+      const sid = typeof e.source === 'object' ? e.source.id : e.source;
+      const tid = typeof e.target === 'object' ? e.target.id : e.target;
+      return sid === d.id || tid === d.id;
+    }).length;
+    return 10 + connections * 2.5;
+  }
+
+  node.append('circle')
+    .attr('class', 'node-circle')
+    .attr('r', d => getRadius(d));
+
+  node.append('text')
+    .attr('class', 'node-label')
+    .attr('dy', d => getRadius(d) + 14)
+    .attr('font-size', d => {
+      const connections = validEdges.filter(e => {
+        const sid = typeof e.source === 'object' ? e.source.id : e.source;
+        const tid = typeof e.target === 'object' ? e.target.id : e.target;
+        return sid === d.id || tid === d.id;
+      }).length;
+      return connections > 6 ? '11px' : '9.5px';
+    })
+    .text(d => d.label);
+
+  // ===== CUSTOM AUTONOMOUS DRIFT =====
+  // Compute drift velocity per node based on its motion personality.
+  function computeDrift(d) {
+    const type = d.motionType;
+    let vx = 0, vy = 0;
+
+    if (tickCount >= d.nextDirectionChangeAt) {
+      d.targetAngle = Math.random() * Math.PI * 2;
+      d.nextDirectionChangeAt = tickCount + 180 + Math.random() * 240;
+    }
+    const angleDifference = Math.atan2(
+      Math.sin(d.targetAngle - d.driftAngle),
+      Math.cos(d.targetAngle - d.driftAngle)
+    );
+    d.driftAngle += angleDifference * 0.012;
+
+    if (type === 'straight') {
+      // Slowly rotating heading, calm constant speed
+      d.driftAngle += d.turnRate;
+      vx = Math.cos(d.driftAngle) * d.driftSpeed;
+      vy = Math.sin(d.driftAngle) * d.driftSpeed;
+    } else if (type === 'wavy') {
+      // Forward motion plus perpendicular sine oscillation
+      d.wavePhase += d.waveFreq;
+      const perp = Math.sin(d.wavePhase) * d.waveAmp;
+      const fwd = d.driftSpeed * 0.7;
+      // Rotate heading slowly
+      d.driftAngle += d.turnRate * 0.5;
+      const ca = Math.cos(d.driftAngle);
+      const sa = Math.sin(d.driftAngle);
+      // Forward direction (ca, sa), perpendicular (-sa, ca)
+      vx = ca * fwd + (-sa) * perp;
+      vy = sa * fwd + ca * perp;
+    } else { // chaotic
+      // Smooth noise-driven wandering
+      d.noiseT += 0.01;
+      // Pseudo-noise via layered sines
+      const n1 = Math.sin(d.noiseT * 1.3 + d.wavePhase) * 0.6;
+      const n2 = Math.sin(d.noiseT * 0.7 + d.id.length) * 0.4;
+      const angleDelta = (n1 + n2) * 0.08;
+      d.driftAngle += angleDelta;
+      const speed = d.driftSpeed * (0.7 + 0.3 * Math.sin(d.noiseT * 0.5));
+      vx = Math.cos(d.driftAngle) * speed;
+      vy = Math.sin(d.driftAngle) * speed;
+    }
+
+    return { vx, vy };
+  }
+
+  // Soft boundary: pull nodes back toward center when they drift too far.
+  // We want most nodes visible, but allow occasional excursions.
+  function boundaryForce(alpha) {
+    const cx = worldWidth / 2;
+    const cy = worldHeight / 2;
+    // Soft radius — beyond this, pull gently back
+    const softR = Math.min(worldWidth, worldHeight) * 0.42;
+    // Hard radius — beyond this, pull more strongly
+    const hardR = Math.min(worldWidth, worldHeight) * 0.58;
+
+    nodes.forEach(d => {
+      if (d === userDragging) return;
+      const dx = d.x - cx;
+      const dy = d.y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+      if (dist > softR) {
+        const excess = dist - softR;
+        const pull = Math.min(0.02, excess * 0.0004) * alpha * 10;
+        d.vx -= (dx / dist) * pull;
+        d.vy -= (dy / dist) * pull;
+      }
+      if (dist > hardR) {
+        const extra = 0.03 * alpha;
+        d.vx -= (dx / dist) * extra;
+        d.vy -= (dy / dist) * extra;
+      }
+    });
+  }
+
+  // Apply autonomous drift each tick
+  function driftForce(alpha) {
+    nodes.forEach(d => {
+      if (d === userDragging) return;
+      const { vx, vy } = computeDrift(d);
+      // Blend drift into velocity gently so forces don't fight too hard
+      d.vx = d.vx * 0.92 + vx * 0.6;
+      d.vy = d.vy * 0.92 + vy * 0.6;
+    });
+  }
+
+  // A slow traveling current with a moving curl gives the bubbles a breaking-wave flow.
+  function waveForce() {
+    const waveLength = Math.max(worldWidth, 1);
+    const curlRadius = Math.min(worldWidth, worldHeight) * 0.24;
+    const curlX = (worldWidth * 0.12 + tickCount * waveLength * 0.00065 / (1.4 * Math.PI)) % waveLength;
+    const curlY = worldHeight * 0.4;
+
+    nodes.forEach(d => {
+      if (d === userDragging) return;
+      const phase = (d.x / waveLength) * 1.4 * Math.PI - tickCount * 0.00065;
+      const influence = Math.exp(-Math.pow((d.y - worldHeight * 0.5) / (worldHeight * 0.65), 2));
+      d.vx += (0.025 + Math.cos(phase) * 0.025) * influence;
+      d.vy += Math.sin(phase) * 0.05 * influence;
+
+      const dx = d.x - curlX;
+      const dy = d.y - curlY;
+      const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+      const curl = Math.exp(-(distance * distance) / (2 * curlRadius * curlRadius));
+      d.vx -= (dy / distance) * 0.06 * curl;
+      d.vy += (dx / distance) * 0.06 * curl;
+    });
+  }
+
+  simulation = d3.forceSimulation(nodes)
+    .velocityDecay(0.35) // lower = more glide, calmer
+    .force('link', d3.forceLink(validEdges)
+      .id(d => d.id)
+      .distance(d => 140 / d.strength)
+      .strength(d => d.strength * 0.08)) // very weak — let them drift
+    .force('charge', d3.forceManyBody().strength(-180))
+    .force('drift', driftForce)
+    .force('wave', waveForce)
+    .force('boundary', boundaryForce)
+    .force('collision', d3.forceCollide()
+      .radius(d => getRadius(d) + 2)
+      .strength(1)
+      .iterations(3))
+    .on('tick', ticked);
+
+  // Keep simulation alive at low alpha so drift continues
+  function keepAlive() {
+    if (simulation.alpha() < 0.05) {
+      simulation.alpha(0.05).restart();
+    }
+  }
+  setInterval(keepAlive, 1000);
+
+  function ticked() {
+    tickCount++;
+    link
+      .attr('x1', d => d.source.x)
+      .attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x)
+      .attr('y2', d => d.target.y);
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  }
+
+  // Initial gentle zoom
+  setTimeout(() => {
+    svg.transition().duration(300).call(
+      zoom.transform,
+      d3.zoomIdentity.translate(0, 0).scale(0.9)
+    );
+  }, 300);
+}
+
+// ===== DETAIL PAGE =====
+function openDetail(nodeData) {
+  selectedNode = nodeData;
+  const content = detailContent[nodeData.id];
+  if (!content) return;
+
+  document.getElementById('concept-word').textContent = content.title;
+  document.getElementById('concept-subtitle').textContent = nodeData.subtitle;
+
+  buildRightPanel(content, nodeData);
+  buildCoverFlow(content, nodeData);
+
+  document.getElementById('detail-page').classList.add('active');
+  document.getElementById('home-page').classList.add('hidden');
+  document.getElementById('nav-hint').style.opacity = '0';
+}
+
+function buildRightPanel(content, nodeData) {
+  const right = document.getElementById('detail-right');
+  right.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-section-label">About This Concept</div>
+      <h2>${content.title}</h2>
+      <p>${content.description}</p>
+      <div class="detail-quote">${content.quote}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-label">Visual Exploration</div>
+      <div class="image-pair">
+        <div class="image-cell">
+          <div class="gallery-visual ${content.gvClass}"></div>
+          <span class="image-cell-label">相片 01</span>
+        </div>
+        <div class="image-cell">
+          <div class="gallery-visual ${content.gvClass === 'gv-1' ? 'gv-3' : content.gvClass === 'gv-2' ? 'gv-4' : content.gvClass === 'gv-3' ? 'gv-2' : 'gv-1'}"></div>
+          <span class="image-cell-label">相片 02</span>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-label">Related Keywords</div>
+      <div class="keyword-tags">
+        ${content.keywords.map(k => `<span class="keyword-tag">${k}</span>`).join('')}
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-label">Thinking Process</div>
+      <p>The artist's engagement with <strong>${content.title.toLowerCase()}</strong> began as a question rather than a statement. Through iterative exploration of materials and forms, the work evolved to embody the very tensions it seeks to examine. Each piece in this grouping represents a different facet of the same inquiry — approached through ${content.groups.map(g => g.name.toLowerCase().replace(' pathway', '').replace(' network', '')).join(', ')}.</p>
+    </div>
+    <div class="disclaimer">
+      藝術詮釋／非診斷 — This interpretation is offered as an artistic lens, not a definitive reading. The meaning of each work remains open to the viewer's own experience and reflection.
+    </div>
+  `;
+}
+
+function buildCoverFlow(content, nodeData) {
+  const groups = content.groups;
+  totalSlides = groups.length;
+  currentSlide = 0;
+
+  const coverFlow = document.getElementById('cover-flow');
+  coverFlow.innerHTML = '';
+
+  groups.forEach((group, idx) => {
+    const slide = document.createElement('div');
+    slide.className = 'network-slide';
+    slide.id = `slide-${idx}`;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'mini-network');
+    svg.setAttribute('viewBox', '0 0 320 220');
+
+    const cx = 160, cy = 100;
+    const groupNodes = group.nodes;
+    const angleStep = (2 * Math.PI) / groupNodes.length;
+    const radius = 75;
+
+    for (let i = 0; i < groupNodes.length; i++) {
+      for (let j = i + 1; j < groupNodes.length; j++) {
+        const edge = validEdges.find(e => {
+          const sid = typeof e.source === 'object' ? e.source.id : e.source;
+          const tid = typeof e.target === 'object' ? e.target.id : e.target;
+          return (sid === groupNodes[i] && tid === groupNodes[j]) || (sid === groupNodes[j] && tid === groupNodes[i]);
+        });
+        if (edge) {
+          const a1 = angleStep * i - Math.PI / 2;
+          const a2 = angleStep * j - Math.PI / 2;
+          const x1 = cx + Math.cos(a1) * radius;
+          const y1 = cy + Math.sin(a1) * radius;
+          const x2 = cx + Math.cos(a2) * radius;
+          const y2 = cy + Math.sin(a2) * radius;
+          const line = document.createElementNS(svgNS, 'line');
+          line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+          line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+          line.setAttribute('class', 'mini-link');
+          svg.appendChild(line);
+        }
+      }
+    }
+
+    groupNodes.forEach((nid, i) => {
+      const angle = angleStep * i - Math.PI / 2;
+      const nx = cx + Math.cos(angle) * radius;
+      const ny = cy + Math.sin(angle) * radius;
+      const line = document.createElementNS(svgNS, 'line');
+      line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+      line.setAttribute('x2', nx); line.setAttribute('y2', ny);
+      line.setAttribute('class', 'mini-link-strong');
+      svg.appendChild(line);
+    });
+
+    const centerCircle = document.createElementNS(svgNS, 'circle');
+    centerCircle.setAttribute('cx', cx); centerCircle.setAttribute('cy', cy);
+    centerCircle.setAttribute('r', 20);
+    centerCircle.setAttribute('class', 'mini-node-center');
+    svg.appendChild(centerCircle);
+
+    const centerLabel = document.createElementNS(svgNS, 'text');
+    centerLabel.setAttribute('x', cx); centerLabel.setAttribute('y', cy + 3.5);
+    centerLabel.setAttribute('class', 'mini-node-center-label');
+    centerLabel.textContent = content.title.substring(0, 7);
+    svg.appendChild(centerLabel);
+
+    groupNodes.forEach((nid, i) => {
+      const n = nodes.find(nd => nd.id === nid);
+      if (!n) return;
+      const angle = angleStep * i - Math.PI / 2;
+      const nx = cx + Math.cos(angle) * radius;
+      const ny = cy + Math.sin(angle) * radius;
+
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', nx); circle.setAttribute('cy', ny);
+      circle.setAttribute('r', 13);
+      circle.setAttribute('class', 'mini-node-outer');
+      circle.style.cursor = 'pointer';
+      circle.addEventListener('click', () => {
+        if (detailContent[n.id]) openDetail(n);
+      });
+      svg.appendChild(circle);
+
+      const innerLabel = document.createElementNS(svgNS, 'text');
+      innerLabel.setAttribute('x', nx); innerLabel.setAttribute('y', ny + 3);
+      innerLabel.setAttribute('class', 'mini-node-label');
+      innerLabel.setAttribute('font-size', '7.5');
+      innerLabel.textContent = n.label.substring(0, 5);
+      svg.appendChild(innerLabel);
+
+      const subLabel = document.createElementNS(svgNS, 'text');
+      subLabel.setAttribute('x', nx); subLabel.setAttribute('y', ny + 24);
+      subLabel.setAttribute('class', 'mini-node-sublabel');
+      subLabel.textContent = n.label;
+      svg.appendChild(subLabel);
+    });
+
+    slide.appendChild(svg);
+
+    const desc = document.createElement('div');
+    desc.className = 'group-desc';
+    desc.innerHTML = `<div class="group-desc-name">${group.name}</div><div class="group-desc-text">${group.desc}</div>`;
+    slide.appendChild(desc);
+
+    coverFlow.appendChild(slide);
+  });
+
+  updateCoverFlow();
+}
+
+function updateCoverFlow() {
+  const slides = document.querySelectorAll('.network-slide');
+  slides.forEach((slide, idx) => {
+    slide.className = 'network-slide';
+    const diff = idx - currentSlide;
+    if (diff === 0) slide.classList.add('current');
+    else if (diff === -1) slide.classList.add('prev');
+    else if (diff === 1) slide.classList.add('next');
+    else if (diff < -1) slide.classList.add('far-prev');
+    else slide.classList.add('far-next');
+  });
+
+  const dotsContainer = document.getElementById('carousel-dots');
+  dotsContainer.innerHTML = '';
+  for (let i = 0; i < totalSlides; i++) {
+    const dot = document.createElement('button');
+    dot.className = `carousel-dot ${i === currentSlide ? 'active' : ''}`;
+    dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+    dot.addEventListener('click', () => goToSlide(i));
+    dotsContainer.appendChild(dot);
+  }
+
+  document.getElementById('carousel-prev').disabled = currentSlide === 0;
+  document.getElementById('carousel-next').disabled = currentSlide === totalSlides - 1;
+
+  if (selectedNode && detailContent[selectedNode.id]) {
+    const group = detailContent[selectedNode.id].groups[currentSlide];
+    document.getElementById('group-label').textContent = `${currentSlide + 1} / ${totalSlides} — ${group.name}`;
+  }
+}
+
+function goToSlide(idx) {
+  if (idx < 0 || idx >= totalSlides) return;
+  currentSlide = idx;
+  updateCoverFlow();
+}
+
+// ===== EVENTS =====
+document.getElementById('btn-back').addEventListener('click', () => {
+  document.getElementById('detail-page').classList.remove('active');
+  document.getElementById('home-page').classList.remove('hidden');
+  document.getElementById('nav-hint').style.opacity = '1';
+  selectedNode = null;
+});
+
+document.getElementById('carousel-prev').addEventListener('click', () => goToSlide(currentSlide - 1));
+document.getElementById('carousel-next').addEventListener('click', () => goToSlide(currentSlide + 1));
+
+document.addEventListener('keydown', (e) => {
+  if (document.getElementById('detail-page').classList.contains('active')) {
+    if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
+    if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
+    if (e.key === 'Escape') document.getElementById('btn-back').click();
+  }
+});
+
+let touchStartX = 0;
+document.getElementById('network-area').addEventListener('touchstart', (e) => {
+  touchStartX = e.touches[0].clientX;
+}, { passive: true });
+document.getElementById('network-area').addEventListener('touchend', (e) => {
+  const diff = touchStartX - e.changedTouches[0].clientX;
+  if (Math.abs(diff) > 50) {
+    if (diff > 0) goToSlide(currentSlide + 1);
+    else goToSlide(currentSlide - 1);
+  }
+}, { passive: true });
+
+document.getElementById('network-area').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (e.deltaY > 20 || e.deltaX > 20) goToSlide(currentSlide + 1);
+  else if (e.deltaY < -20 || e.deltaX < -20) goToSlide(currentSlide - 1);
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  worldWidth = window.innerWidth;
+  worldHeight = window.innerHeight;
+  const svg = d3.select('#mindmap-canvas');
+  svg.attr('width', worldWidth).attr('height', worldHeight);
+  if (simulation) {
+    simulation.alpha(0.3).restart();
+  }
+});
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  initMindMap();
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('fade-out');
+    setTimeout(() => document.getElementById('loading').remove(), 300);
+  }, 600);
+});
+</script>
+</body>
+</html>

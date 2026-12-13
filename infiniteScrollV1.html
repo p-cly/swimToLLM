@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>Infinite Chinese Text Stream</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 32px 16px 160px;
+      background: #0d1117;
+      color: #e6edf3;
+    }
+    .stream-hint {
+      max-width: 640px;
+      margin: 0 auto 16px;
+      color: #8b949e;
+      font: 14px system-ui, sans-serif;
+    }
+    .stream-box {
+      margin: 0 auto;
+      max-width: 640px;
+      /* Include CJK-friendly fonts so Chinese characters align cleanly */
+      font-family: "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", ui-monospace, monospace;
+      font-size: 18px;
+      line-height: 1.8;
+    }
+    .text-row {
+      display: block;
+      overflow: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      animation: streamReveal 0.3s steps(20, end) forwards;
+    }
+    @keyframes streamReveal {
+      from {
+        clip-path: inset(0 100% 0 0);
+      }
+      to {
+        clip-path: inset(0 0 0 0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="container" class="stream-box"></div>
+
+  <script>
+    const container = document.getElementById("container");
+    // Edit this array to change the words used in the stream.
+    const keywords = [
+      "現代社會",
+      "精神狀態",
+      "swimToLLM",
+      "人只是一個點",
+      "故事來源",
+      "不存在",
+      "知識",
+      "知識基於",
+      "身份",
+      "科技建立",
+      "科技摧毀",
+      "游水",
+      "香港",
+      "游水去",
+      "偷渡",
+      "精神投入",
+      "肉體投入",
+      "重要嗎",
+      "自願",
+      "被迫",
+      "3D世界",
+      "勞力",
+      "意志力",
+      "迷失",
+      "方向",
+      "飄浮狀態",
+      "生存",
+      "阻擋",
+      "前進",
+      "游水",
+      "游水",
+      "真實？",
+      "海",
+      "真海",
+      "假海",
+      "發泡膠",
+      "求生工具",
+      "浪",
+      "幻覺",
+      "浮具",
+      "裝飾",
+      "舒適度",
+      "待用",
+      "抽象",
+      "組合獨立",
+      "影全家幅",
+      "去影全家幅",
+      "主觀",
+      "親密度",
+      "血緣關係",
+      "不應該",
+      "應該",
+      "AI全家幅",
+      "database",
+      "algorithm",
+      "LLM",
+      "generationEngineOptimization",
+      "generationEngine",
+      "溝通方法",
+      "創作",
+      "創作能力",
+      "何謂創作",
+      "何謂真實",
+      "歷史",
+      "人是人？",
+      "我是誰？",
+      "存在證明",
+      "真實存在",
+      "真實故事",
+      "我在LLM",
+      "虛構",
+      "虛構究問",
+      "主觀",
+      "客觀",
+      "再現",
+      "真實存在",
+      "真實身份",
+      "利用LLM",
+      "控制LLM",
+      "LLM利用",
+      "LLM控制",
+      "催眠師",
+      "很差的催眠師",
+      "誤導",
+      "LLM創作",
+      "創作力",
+      "風險",
+      "現代社會如何證明存在",
+      "證明存在",
+      "漂浮",
+      "科技發展",
+      "求救",
+      "安穩",
+      "AI",
+      "家庭",
+      "全家幅"
+    ];
+
+    const LINE_INTERVAL_MS = 700; // Time between new lines
+    const SCROLL_PX_PER_SEC = 47; // Continuous scroll speed
+
+    let isRunning = true;
+    let lastAddTime = 0;
+    let lastFrameTime = 0;
+    let scrollAccumulator = 0;
+
+    function randomKeywordsForLine() {
+      const available = [...keywords];
+      const count = Math.min(available.length, Math.floor(Math.random() * 3) + 2);
+      const selected = [];
+
+      while (selected.length < count) {
+        const index = Math.floor(Math.random() * available.length);
+        selected.push(available.splice(index, 1)[0]);
+      }
+
+      return selected.join("　");
+    }
+
+    function addChineseRow() {
+      const span = document.createElement("span");
+      span.className = "text-row";
+      span.textContent = randomKeywordsForLine();
+      container.appendChild(span);
+    }
+
+    function tick(timestamp) {
+      if (!lastFrameTime) lastFrameTime = timestamp;
+      const deltaSec = (timestamp - lastFrameTime) / 1000;
+      lastFrameTime = timestamp;
+
+      if (isRunning) {
+        if (timestamp - lastAddTime >= LINE_INTERVAL_MS) {
+          addChineseRow();
+          lastAddTime = timestamp;
+        }
+
+        scrollAccumulator += SCROLL_PX_PER_SEC * deltaSec;
+        if (scrollAccumulator >= 1) {
+          const px = Math.floor(scrollAccumulator);
+          window.scrollBy(0, px);
+          scrollAccumulator -= px;
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        isRunning = !isRunning;
+      }
+    });
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
