@@ -151,18 +151,17 @@
 
     const paragraphs = [[
         "海海海海海海海海海海海海海海海海",
-        "浪海海海海海海海海海海海海海海海",
-        "浪浪海海海海海海海海海海海海海海",
+        "  浪海海海海海海海海海海海海海海海",
+        " 浪浪海海海海海海海海海海海海海海",
         "浪浪浪海海海海海海海海海海海海海",
-        "浪浪浪浪海海海海海海海海海海海海",
-        "浪浪浪海海海海海海海海海海海海海",
-        "浪浪海海海海海海海海海海海海海海",
-        "浪海海海海海海海海海海海海海海海",
-        "海海海海海海海海海海海海海海海海"
+        " 浪浪浪浪海海海海海海海海海海海海",
+        "  浪浪浪海海海海海海海海海海海海海",
+        " 浪浪海海海海海海海海海海海海海海",
+        "浪海海海海海海海海海海海海海海海"
     ]];
 
     const KEYWORDS_PER_LINE = 4;
-    const PARAGRAPH_CHANCE = 0.2;
+    const PARAGRAPH_CHANCE = 0.1;
     const LINE_INTERVAL_MS = 900; // Slightly longer than the 0.8s reveal animation
     const SCROLL_PX_PER_SEC = 47; // Continuous scroll speed
 
@@ -171,6 +170,9 @@
     let lastFrameTime = 0;
     let scrollAccumulator = 0;
     let pendingParagraphLines = [];
+    let previousScrollY = window.scrollY;
+    let scrollUpTimeout;
+    let isSnappingToBottom = false;
 
     function randomKeywordsForLine() {
       const selected = [];
@@ -204,6 +206,22 @@
       container.appendChild(span);
     }
 
+    function streamBottomScrollY() {
+      const streamBottom = container.getBoundingClientRect().bottom + window.scrollY;
+      return Math.max(0, streamBottom - window.innerHeight);
+    }
+
+    function snapToStreamBottom() {
+      const target = streamBottomScrollY();
+      if (Math.abs(window.scrollY - target) <= 1) {
+        isSnappingToBottom = false;
+        return;
+      }
+
+      isSnappingToBottom = true;
+      window.scrollTo({ top: target, behavior: "smooth" });
+    }
+
     function tick(timestamp) {
       if (!lastFrameTime) lastFrameTime = timestamp;
       const deltaSec = (timestamp - lastFrameTime) / 1000;
@@ -215,11 +233,13 @@
           lastAddTime = timestamp;
         }
 
-        scrollAccumulator += SCROLL_PX_PER_SEC * deltaSec;
-        if (scrollAccumulator >= 1) {
-          const px = Math.floor(scrollAccumulator);
-          window.scrollBy(0, px);
-          scrollAccumulator -= px;
+        if (!isSnappingToBottom) {
+          scrollAccumulator += SCROLL_PX_PER_SEC * deltaSec;
+          if (scrollAccumulator >= 1) {
+            const px = Math.floor(scrollAccumulator);
+            window.scrollBy(0, px);
+            scrollAccumulator -= px;
+          }
         }
       }
 
@@ -230,6 +250,28 @@
       if (e.code === "Space") {
         e.preventDefault();
         isRunning = !isRunning;
+      }
+    });
+
+    window.addEventListener("scroll", () => {
+      if (window.scrollY < previousScrollY) {
+        clearTimeout(scrollUpTimeout);
+        scrollUpTimeout = setTimeout(() => {
+          snapToStreamBottom();
+        }, 250);
+      }
+
+      previousScrollY = window.scrollY;
+    });
+
+    window.addEventListener("scrollend", () => {
+      if (!isSnappingToBottom) return;
+
+      const target = streamBottomScrollY();
+      if (Math.abs(window.scrollY - target) > 1) {
+        window.scrollTo({ top: target, behavior: "smooth" });
+      } else {
+        isSnappingToBottom = false;
       }
     });
 
